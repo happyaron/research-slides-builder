@@ -434,7 +434,7 @@ module.exports = {
       row.map((cell, colIndex) => ({
         text: cell,
         options: {
-          fill: { color: rowIndex === 0 ? "F1F5F9" : "FFFFFF" },
+          fill: { color: rowIndex === 0 ? "F9FAFB" : (rowIndex % 2 === 0 ? "FAFAFA" : "FFFFFF") },
           bold: rowIndex === 0 || colIndex === 0,
           fontSize: 12,
           fontFace: state.theme.bodyFont,
@@ -622,6 +622,56 @@ module.exports = {
 
 ---
 
+## Ending Page
+
+Uses the template's built-in ending layout (`结束页`). **No custom content needed.**
+
+The ending page is automatically appended as the final slide during compilation.
+It uses a pre-styled layout from the template (typically "Thank you." centered text
+with the template's background theme).
+
+### When Using Template (python-pptx)
+
+```python
+def add_ending_slide(prs, layout_map):
+    """Add the ending page — pre-styled, no content modification needed."""
+    ending_layout = layout_map["ending"]
+    if ending_layout is None:
+        return None
+    return prs.slides.add_slide(ending_layout)
+```
+
+### When NOT Using Template (pptxgenjs fallback)
+
+If no template is available, generate a simple ending slide:
+
+```javascript
+module.exports = {
+  render(pres, state) {
+    const slide = pres.addSlide();
+    
+    slide.background = { color: "1E293B" };
+    
+    slide.addText("Thank you.", {
+      x: 0, y: 2.5, w: "100%", h: 1.2,
+      fontSize: 40, fontFace: state.theme.headerFont,
+      color: "FFFFFF", align: "center", valign: "middle"
+    });
+  }
+};
+```
+
+### Rules
+
+| Rule | Detail |
+|------|--------|
+| **No custom content** | The ending slide should NOT contain research content |
+| **Automatic** | Added during compilation, not part of the per-slide iteration cycle |
+| **Template-first** | Always prefer the template's ending layout over the fallback |
+| **No QA needed** | Uses pre-existing template design — skip content/visual QA |
+
+---
+
 ## Slide Contract
 
 All slide scripts must export a `render(pres, state)` function:
@@ -665,7 +715,9 @@ const VISUAL = {
     codeBg: "1E293B",
     shapeFill: "F8FAFC",
     shapeBorder: "94A3B8",
-    tableBorder: "E2E8F0"
+    tableBorder: "E2E8F0",
+    tableHeaderBg: "F9FAFB",
+    tableAltRowBg: "FAFAFA"
   },
   
   fonts: {
@@ -700,27 +752,47 @@ const VISUAL = {
 
 ## Using python-pptx with Template
 
-When `template.pptx` is available and user opts to use it:
+When `template.pptx` is available and user opts to use it, use the layout discovery
+and role-based selection described in `SKILL.md` Step 2.
+
+**Key functions** (defined in SKILL.md):
+
+| Function | Purpose |
+|----------|---------|
+| `discover_template_layouts(prs)` | Scan all masters, map layouts to roles |
+| `add_cover_slide(prs, layout_map, ...)` | Cover page with background image |
+| `add_content_slide(prs, layout_map)` | Blank canvas for custom content placement |
+| `add_ending_slide(prs, layout_map)` | Pre-styled ending page (no content needed) |
+| `add_section_slide(prs, layout_map, ...)` | Section divider |
 
 ```python
 from pptx import Presentation
 from pptx.util import Inches, Pt
-from pptx.dml.color import RgbColor
 
-def load_template(template_path):
-    """Load template directly without parsing theme XML."""
-    prs = Presentation(template_path)
-    return prs
+# Load template and discover layouts
+prs = Presentation("template.pptx")
+layout_map = discover_template_layouts(prs)
 
-def add_slide_from_template(prs, layout_index=0):
-    """Add slide using template's built-in layout."""
-    layout = prs.slide_layouts[layout_index]
-    return prs.slides.add_slide(layout)
+# Add cover slide
+add_cover_slide(prs, layout_map, "Presentation Title", "Subtitle")
 
+# Add content slides (blank layout — clean canvas)
+slide = add_content_slide(prs, layout_map)
+# ... add custom elements to slide ...
+
+# Add ending slide (automatic — no content)
+add_ending_slide(prs, layout_map)
+
+prs.save("output.pptx")
+```
+
+**CRITICAL**: Use `blank` layout for content pages, NOT `prs.slide_layouts[0]`.
+See SKILL.md Step 2 for the full layout discovery logic.
+
+```python
 def set_cjk_font(run, font_name="Microsoft YaHei"):
     """Set font with CJK support."""
     run.font.name = font_name
-    # For East Asian text, also set the East Asian font
     run.font._element.set(
         '{http://schemas.openxmlformats.org/drawingml/2006/main}altLang',
         'zh-CN'
