@@ -9,37 +9,18 @@ from pathlib import Path
 
 
 def discover_template_layouts(template_path):
-    """Discover layout names for state.json (informational/display only).
-
-    Returns layout NAMES as strings for JSON serialization.
-    The runtime version in compile_deck.py returns live layout objects.
-    """
     try:
         from pptx import Presentation
     except ImportError:
         print("Warning: python-pptx not installed. Template layout discovery skipped.")
         return None
-    
+
+    from scripts.layout_keywords import ROLE_KEYWORDS
+
     prs = Presentation(str(template_path))
-    
-    layout_map: dict[str, str | None] = {
-        "cover": None,
-        "section": None,
-        "content": None,
-        "blank": None,
-        "title_only": None,
-        "ending": None,
-    }
-    
-    ROLE_KEYWORDS = {
-        "cover": ["探索", "智能", "创新", "攀登"],
-        "section": ["章节"],
-        "content": ["标题和内容", "Title and Content"],
-        "blank": ["空白", "Blank"],
-        "title_only": ["仅标题", "Title Only"],
-        "ending": ["结束", "End Page", "Ending", "Thank You"],
-    }
-    
+
+    layout_map: dict[str, str | None] = {role: None for role in ROLE_KEYWORDS}
+
     for master in prs.slide_masters:
         for layout in master.slide_layouts:
             name = layout.name
@@ -47,7 +28,7 @@ def discover_template_layouts(template_path):
                 if any(kw in name for kw in keywords):
                     if layout_map.get(role) is None:
                         layout_map[role] = name
-    
+
     return {k: v for k, v in layout_map.items() if v is not None}
 
 

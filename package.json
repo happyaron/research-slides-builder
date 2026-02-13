@@ -1,0 +1,13 @@
+{
+  "name": "research-slides-builder",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Iterative research presentation builder with page-by-page co-authoring workflow",
+  "scripts": {
+    "render": "node scripts/render_slide.js",
+    "compile": "node scripts/compile_deck.js"
+  },
+  "dependencies": {
+    "pptxgenjs": "^3.12.0"
+  }
+}

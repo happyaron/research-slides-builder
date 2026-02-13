@@ -21,29 +21,12 @@ from pathlib import Path
 
 
 def discover_template_layouts(prs):
-    """Discover all available layouts across all slide masters.
+    from typing import Any
+    from scripts.layout_keywords import ROLE_KEYWORDS, MULTI_LAYOUT_ROLES
 
-    Returns dict mapping role -> layout object (or list for cover/section).
-    The companion version in init_project.py returns layout NAMES (strings)
-    for serialization into state.json — that copy is informational only.
-    This version returns live layout objects for runtime use.
-    """
-    layout_map = {
-        "cover": [],
-        "section": [],
-        "content": None,
-        "blank": None,
-        "title_only": None,
-        "ending": None,
-    }
-
-    ROLE_KEYWORDS = {
-        "cover": ["探索", "智能", "创新", "攀登"],
-        "section": ["章节"],
-        "content": ["标题和内容", "Title and Content"],
-        "blank": ["空白", "Blank"],
-        "title_only": ["仅标题", "Title Only"],
-        "ending": ["结束", "End Page", "Ending", "Thank You"],
+    layout_map: dict[str, Any] = {
+        role: [] if role in MULTI_LAYOUT_ROLES else None
+        for role in ROLE_KEYWORDS
     }
 
     for master in prs.slide_masters:
@@ -51,7 +34,7 @@ def discover_template_layouts(prs):
             name = layout.name
             for role, keywords in ROLE_KEYWORDS.items():
                 if any(kw in name for kw in keywords):
-                    if role in ("cover", "section"):
+                    if role in MULTI_LAYOUT_ROLES:
                         layout_map[role].append(layout)
                     elif layout_map.get(role) is None:
                         layout_map[role] = layout
@@ -171,6 +154,75 @@ def merge_slide_content(target_slide, source_pptx_path):
     return cloned
 
 
+_EMU_PER_INCH = 914400
+_SLIDE_WIDTH_EMU = int(13.33 * _EMU_PER_INCH)
+_SLIDE_HEIGHT_EMU = int(7.5 * _EMU_PER_INCH)
+
+
+def _validate_merged_slide(slide, slide_id, source_shape_count):
+    warnings = []
+
+    target_shapes = list(slide.shapes)
+    non_placeholder = [s for s in target_shapes if not s.is_placeholder]
+
+    if len(non_placeholder) < source_shape_count:
+        warnings.append(
+            f"Shape count mismatch: expected {source_shape_count}, "
+            f"got {len(non_placeholder)}"
+        )
+
+    for shape in non_placeholder:
+        left = shape.left or 0
+        top = shape.top or 0
+        width = shape.width or 0
+        height = shape.height or 0
+
+        if width == 0 and height == 0:
+            name = shape.name or "unnamed"
+            warnings.append(f"Zero-dimension shape: '{name}'")
+
+        right = left + width
+        bottom = top + height
+
+        if right > _SLIDE_WIDTH_EMU + _EMU_PER_INCH:
+            name = shape.name or "unnamed"
+            warnings.append(
+                f"Shape '{name}' extends far beyond right edge "
+                f"({right / _EMU_PER_INCH:.1f}\" > {_SLIDE_WIDTH_EMU / _EMU_PER_INCH:.1f}\")"
+            )
+        if bottom > _SLIDE_HEIGHT_EMU + _EMU_PER_INCH:
+            name = shape.name or "unnamed"
+            warnings.append(
+                f"Shape '{name}' extends far beyond bottom edge "
+                f"({bottom / _EMU_PER_INCH:.1f}\" > {_SLIDE_HEIGHT_EMU / _EMU_PER_INCH:.1f}\")"
+            )
+
+    xfrm_ns = f"{{{_NSMAP['a']}}}"
+    for shape in non_placeholder:
+        el = shape._element
+        for off in el.iter(f"{xfrm_ns}off"):
+            for attr in ("x", "y"):
+                val = off.get(attr, "")
+                if "." in val or "e" in val.lower():
+                    warnings.append(
+                        f"Float coordinate in shape '{shape.name}': {attr}=\"{val}\""
+                    )
+        for ext in el.iter(f"{xfrm_ns}ext"):
+            for attr in ("cx", "cy"):
+                val = ext.get(attr, "")
+                if "." in val or "e" in val.lower():
+                    warnings.append(
+                        f"Float dimension in shape '{shape.name}': {attr}=\"{val}\""
+                    )
+
+    if warnings:
+        print(f"  ⚠ Slide {slide_id} post-merge warnings:")
+        for w in warnings:
+            print(f"    - {w}")
+
+    return warnings
+
+
 def main():
     if len(sys.argv) < 2:
         print("Usage: python3 compile_deck.py <project-path>", file=sys.stderr)
@@ -251,6 +303,7 @@ def main():
         if pptx_path.exists():
             n = merge_slide_content(slide, pptx_path)
             print(f"Added slide {slide_info['id']}: {title} ({n} shapes merged)")
+            _validate_merged_slide(slide, slide_info["id"], n)
         else:
             print(f"Warning: No rendered .pptx for slide {slide_info['id']}: {title}")
             print(f"  Expected at: {pptx_path}")

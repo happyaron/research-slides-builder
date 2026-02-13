@@ -8,6 +8,22 @@ Templates following clean visual design principles: white backgrounds, minimal c
 
 ---
 
+## Layout Constants
+
+All templates target `LAYOUT_16x9` (13.33" × 7.5"). Use these constants for consistent positioning:
+
+```javascript
+const LAYOUT = {
+  SLIDE_WIDTH: 13.33,
+  SLIDE_HEIGHT: 7.5,
+  MARGIN: 0.5,
+  CONTENT_WIDTH: 12.33,   // SLIDE_WIDTH - 2 * MARGIN
+  CONTENT_START_X: 0.5     // Left margin
+};
+```
+
+---
+
 ## Font Selection
 
 Choose fonts based on language setting in `state.json`:
@@ -40,13 +56,13 @@ function standardHeader(slide, title, summary, theme) {
   slide.background = { color: "FFFFFF" };
   
   slide.addText(title, {
-    x: 0.5, y: 0.3, w: 9, h: 0.5, margin: 0,
+    x: 0.5, y: 0.3, w: 12.33, h: 0.5, margin: 0,
     fontSize: 26, fontFace: theme.headerFont,
     color: "1E293B", bold: true
   });
   
   slide.addText(summary, {
-    x: 0.5, y: 0.8, w: 9, h: 0.4, margin: 0,
+    x: 0.5, y: 0.8, w: 12.33, h: 0.4, margin: 0,
     fontSize: 14, fontFace: theme.bodyFont,
     color: "64748B", italic: true
   });
@@ -67,13 +83,13 @@ module.exports = {
     slide.background = { color: "1E293B" };
     
     slide.addText(state.title, {
-      x: 0.5, y: 2, w: 9, h: 1.2,
+      x: 0.5, y: 2, w: 12.33, h: 1.2,
       fontSize: 40, fontFace: state.theme.headerFont,
       color: "FFFFFF", bold: true, align: "center"
     });
     
     slide.addText("Author Name | Institution | Date", {
-      x: 0.5, y: 3.4, w: 9, h: 0.5,
+      x: 0.5, y: 3.4, w: 12.33, h: 0.5,
       fontSize: 16, fontFace: state.theme.bodyFont,
       color: "94A3B8", align: "center"
     });
@@ -95,7 +111,7 @@ module.exports = {
     slide.background = { color: "1E293B" };
     
     slide.addText("SECTION TITLE", {
-      x: 0.5, y: 2.3, w: 9, h: 1,
+      x: 0.5, y: 2.3, w: 12.33, h: 1,
       fontSize: 36, fontFace: state.theme.headerFont,
       color: "FFFFFF", bold: true, align: "center"
     });
@@ -116,25 +132,25 @@ module.exports = {
     slide.background = { color: "FFFFFF" };
     
     slide.addText("Self-Attention Mechanism", {
-      x: 0.5, y: 0.3, w: 9, h: 0.5, margin: 0,
+      x: 0.5, y: 0.3, w: 12.33, h: 0.5, margin: 0,
       fontSize: 26, fontFace: state.theme.headerFont,
       color: "1E293B", bold: true
     });
     slide.addText("How transformers process all positions in parallel", {
-      x: 0.5, y: 0.8, w: 9, h: 0.4, margin: 0,
+      x: 0.5, y: 0.8, w: 12.33, h: 0.4, margin: 0,
       fontSize: 14, fontFace: state.theme.bodyFont,
       color: "64748B", italic: true
     });
     
     slide.addShape(pres.shapes.RECTANGLE, {
-      x: 0.5, y: 1.4, w: 4.2, h: 3.5,
+      x: 0.5, y: 1.4, w: 5.75, h: 3.5,
       fill: { color: "F8FAFC" },
       line: { color: "E2E8F0", width: 1 }
     });
     
     const gridSize = 4;
     const cellSize = 0.7;
-    const startX = 1.2;
+    const startX = 1.98;
     const startY = 2.0;
     
     for (let i = 0; i < gridSize; i++) {
@@ -151,7 +167,7 @@ module.exports = {
     }
     
     slide.addText("Attention Weights Matrix", {
-      x: 0.5, y: 4.6, w: 4.2, h: 0.3,
+      x: 0.5, y: 4.6, w: 5.75, h: 0.3,
       fontSize: 11, color: "64748B", align: "center"
     });
     
@@ -165,7 +181,7 @@ module.exports = {
       { text: "Parallel Processing", options: { bold: true, breakLine: true } },
       { text: "O(1) sequential ops vs O(n) for RNNs", options: { bullet: true } }
     ], {
-      x: 5, y: 1.4, w: 4.5, h: 3.8,
+      x: 6.75, y: 1.4, w: 6.08, h: 3.8,
       fontSize: 14, fontFace: state.theme.bodyFont, color: "1E293B"
     });
   }
@@ -185,23 +201,23 @@ module.exports = {
     slide.background = { color: "FFFFFF" };
     
     slide.addText("Attention Implementation", {
-      x: 0.5, y: 0.3, w: 9, h: 0.5, margin: 0,
+      x: 0.5, y: 0.3, w: 12.33, h: 0.5, margin: 0,
       fontSize: 26, fontFace: state.theme.headerFont,
       color: "1E293B", bold: true
     });
     slide.addText("Actual code from src/attention.py showing the core computation", {
-      x: 0.5, y: 0.8, w: 9, h: 0.4, margin: 0,
+      x: 0.5, y: 0.8, w: 12.33, h: 0.4, margin: 0,
       fontSize: 14, fontFace: state.theme.bodyFont,
       color: "64748B", italic: true
     });
     
     slide.addShape(pres.shapes.RECTANGLE, {
-      x: 0.5, y: 1.4, w: 5.5, h: 2.2,
+      x: 0.5, y: 1.4, w: 7.52, h: 2.2,
       fill: { color: "1E293B" }
     });
     
     slide.addShape(pres.shapes.RECTANGLE, {
-      x: 0.5, y: 2.15, w: 5.5, h: 0.35,
+      x: 0.5, y: 2.15, w: 7.52, h: 0.35,
       fill: { color: "374151" }
     });
     
@@ -215,19 +231,19 @@ module.exports = {
     
     codeLines.forEach((line, i) => {
       slide.addText(line, {
-        x: 0.65, y: 1.55 + i * 0.35, w: 5.2, h: 0.35,
+        x: 0.65, y: 1.55 + i * 0.35, w: 7.22, h: 0.35,
         fontSize: 11, fontFace: "Consolas",
         color: i === 2 ? "FBBF24" : "E5E7EB"
       });
     });
     
     slide.addText("Source: src/attention.py:45-49", {
-      x: 0.5, y: 3.65, w: 5.5, h: 0.25,
+      x: 0.5, y: 3.65, w: 7.52, h: 0.25,
       fontSize: 10, color: "64748B"
     });
     
     slide.addShape(pres.shapes.RECTANGLE, {
-      x: 6.2, y: 1.4, w: 3.3, h: 2.2,
+      x: 8.52, y: 1.4, w: 4.31, h: 2.2,
       fill: { color: "F8FAFC" },
       line: { color: "E2E8F0", width: 1 }
     });
@@ -239,7 +255,7 @@ module.exports = {
       { text: "", options: { breakLine: true } },
       { text: "Source: Vaswani et al. 2017, §3.2.1", options: { fontSize: 10, color: "64748B" } }
     ], {
-      x: 6.35, y: 1.5, w: 3, h: 2,
+      x: 8.67, y: 1.5, w: 4.01, h: 2,
       fontSize: 12, fontFace: state.theme.bodyFont, color: "1E293B"
     });
   }
@@ -259,22 +275,22 @@ module.exports = {
     slide.background = { color: "FFFFFF" };
     
     slide.addText("Request Processing Pipeline", {
-      x: 0.5, y: 0.3, w: 9, h: 0.5, margin: 0,
+      x: 0.5, y: 0.3, w: 12.33, h: 0.5, margin: 0,
       fontSize: 26, fontFace: state.theme.headerFont,
       color: "1E293B", bold: true
     });
     slide.addText("How incoming requests flow through the system", {
-      x: 0.5, y: 0.8, w: 9, h: 0.4, margin: 0,
+      x: 0.5, y: 0.8, w: 12.33, h: 0.4, margin: 0,
       fontSize: 14, fontFace: state.theme.bodyFont,
       color: "64748B", italic: true
     });
     
     const nodes = [
       { label: "Request", x: 0.5, y: 2.2, type: "start" },
-      { label: "Validate", x: 2.3, y: 2.2, type: "process" },
-      { label: "Auth?", x: 4.1, y: 2.2, type: "decision" },
-      { label: "Process", x: 5.9, y: 2.2, type: "process" },
-      { label: "Response", x: 7.7, y: 2.2, type: "end" }
+      { label: "Validate", x: 3.23, y: 2.2, type: "process" },
+      { label: "Auth?", x: 5.96, y: 2.2, type: "decision" },
+      { label: "Process", x: 8.69, y: 2.2, type: "process" },
+      { label: "Response", x: 11.42, y: 2.2, type: "end" }
     ];
     
     const boxW = 1.4;
@@ -320,11 +336,11 @@ module.exports = {
     });
     
     slide.addShape(pres.shapes.LINE, {
-      x: 4.8, y: 2.9, w: 0, h: 0.8,
+      x: 6.66, y: 2.9, w: 0, h: 0.8,
       line: { color: "EF4444", width: 1.5, endArrowType: "triangle" }
     });
     slide.addText("401 Unauthorized", {
-      x: 4.2, y: 3.8, w: 1.6, h: 0.4,
+      x: 5.86, y: 3.8, w: 1.6, h: 0.4,
       fontSize: 10, color: "EF4444", align: "center"
     });
   }
@@ -344,12 +360,12 @@ module.exports = {
     slide.background = { color: "FFFFFF" };
     
     slide.addText("Performance Benchmarks", {
-      x: 0.5, y: 0.3, w: 9, h: 0.5, margin: 0,
+      x: 0.5, y: 0.3, w: 12.33, h: 0.5, margin: 0,
       fontSize: 26, fontFace: state.theme.headerFont,
       color: "1E293B", bold: true
     });
     slide.addText("Comparison of inference latency across model sizes", {
-      x: 0.5, y: 0.8, w: 9, h: 0.4, margin: 0,
+      x: 0.5, y: 0.8, w: 12.33, h: 0.4, margin: 0,
       fontSize: 14, fontFace: state.theme.bodyFont,
       color: "64748B", italic: true
     });
@@ -359,7 +375,7 @@ module.exports = {
       labels: ["Small", "Medium", "Large", "XL"],
       values: [12, 28, 65, 142]
     }], {
-      x: 0.5, y: 1.4, w: 6, h: 3.3,
+      x: 0.5, y: 1.4, w: 8.41, h: 3.3,
       barDir: "col",
       chartColors: ["0066CC"],
       showValue: true,
@@ -375,7 +391,7 @@ module.exports = {
     });
     
     slide.addShape(pres.shapes.RECTANGLE, {
-      x: 6.7, y: 1.4, w: 2.8, h: 3.3,
+      x: 9.41, y: 1.4, w: 3.42, h: 3.3,
       fill: { color: "F8FAFC" },
       line: { color: "E2E8F0", width: 1 }
     });
@@ -391,7 +407,7 @@ module.exports = {
       { text: "", options: { breakLine: true } },
       { text: "Source: Internal benchmarks, 2024-01", options: { fontSize: 10, color: "64748B" } }
     ], {
-      x: 6.85, y: 1.5, w: 2.5, h: 3.1,
+      x: 9.56, y: 1.5, w: 3.12, h: 3.1,
       fontSize: 12, fontFace: state.theme.bodyFont, color: "1E293B"
     });
   }
@@ -411,12 +427,12 @@ module.exports = {
     slide.background = { color: "FFFFFF" };
     
     slide.addText("Architecture Comparison", {
-      x: 0.5, y: 0.3, w: 9, h: 0.5, margin: 0,
+      x: 0.5, y: 0.3, w: 12.33, h: 0.5, margin: 0,
       fontSize: 26, fontFace: state.theme.headerFont,
       color: "1E293B", bold: true
     });
     slide.addText("Trade-offs between RNN, LSTM, and Transformer approaches", {
-      x: 0.5, y: 0.8, w: 9, h: 0.4, margin: 0,
+      x: 0.5, y: 0.8, w: 12.33, h: 0.4, margin: 0,
       fontSize: 14, fontFace: state.theme.bodyFont,
       color: "64748B", italic: true
     });
@@ -445,13 +461,13 @@ module.exports = {
         }
       }))
     ), {
-      x: 0.5, y: 1.4, w: 9,
-      colW: [1.8, 2.4, 2.4, 2.4],
+      x: 0.5, y: 1.4, w: 12.33,
+      colW: [2.47, 3.29, 3.29, 3.29],
       rowH: 0.5
     });
     
     slide.addText("Source: Vaswani et al. 2017, Table 1", {
-      x: 0.5, y: 4.6, w: 9, h: 0.3,
+      x: 0.5, y: 4.6, w: 12.33, h: 0.3,
       fontSize: 10, color: "64748B"
     });
   }
@@ -471,21 +487,21 @@ module.exports = {
     slide.background = { color: "FFFFFF" };
     
     slide.addText("System Architecture", {
-      x: 0.5, y: 0.3, w: 9, h: 0.5, margin: 0,
+      x: 0.5, y: 0.3, w: 12.33, h: 0.5, margin: 0,
       fontSize: 26, fontFace: state.theme.headerFont,
       color: "1E293B", bold: true
     });
     slide.addText("High-level overview of the inference pipeline", {
-      x: 0.5, y: 0.8, w: 9, h: 0.4, margin: 0,
+      x: 0.5, y: 0.8, w: 12.33, h: 0.4, margin: 0,
       fontSize: 14, fontFace: state.theme.bodyFont,
       color: "64748B", italic: true
     });
     
     const components = [
-      { name: "API Gateway", x: 0.5, y: 1.6, w: 2, h: 1.2, children: ["Rate Limiting", "Auth"] },
-      { name: "Load Balancer", x: 3, y: 1.6, w: 2, h: 1.2, children: ["Round Robin", "Health Check"] },
-      { name: "Inference Cluster", x: 5.5, y: 1.6, w: 2.2, h: 1.2, fill: "DBEAFE", children: ["GPU Pool", "Model Cache"] },
-      { name: "Storage", x: 8, y: 1.6, w: 1.5, h: 1.2, children: ["S3", "Redis"] }
+      { name: "API Gateway", x: 0.5, y: 1.6, w: 2.74, h: 1.2, children: ["Rate Limiting", "Auth"] },
+      { name: "Load Balancer", x: 3.83, y: 1.6, w: 2.74, h: 1.2, children: ["Round Robin", "Health Check"] },
+      { name: "Inference Cluster", x: 7.16, y: 1.6, w: 3.01, h: 1.2, fill: "DBEAFE", children: ["GPU Pool", "Model Cache"] },
+      { name: "Storage", x: 10.76, y: 1.6, w: 2.06, h: 1.2, children: ["S3", "Redis"] }
     ];
     
     components.forEach((comp, i) => {
@@ -533,12 +549,12 @@ module.exports = {
     slide.background = { color: "FFFFFF" };
     
     slide.addText("Key Takeaways", {
-      x: 0.5, y: 0.3, w: 9, h: 0.5, margin: 0,
+      x: 0.5, y: 0.3, w: 12.33, h: 0.5, margin: 0,
       fontSize: 26, fontFace: state.theme.headerFont,
       color: "1E293B", bold: true
     });
     slide.addText("Summary of findings and recommendations", {
-      x: 0.5, y: 0.8, w: 9, h: 0.4, margin: 0,
+      x: 0.5, y: 0.8, w: 12.33, h: 0.4, margin: 0,
       fontSize: 14, fontFace: state.theme.bodyFont,
       color: "64748B", italic: true
     });
@@ -571,11 +587,11 @@ module.exports = {
       });
       
       slide.addText(item.title, {
-        x: 1.2, y, w: 8.3, h: 0.5,
+        x: 1.2, y, w: 11.63, h: 0.5,
         fontSize: 16, bold: true, color: "1E293B", valign: "middle"
       });
       slide.addText(item.detail, {
-        x: 1.2, y: y + 0.5, w: 8.3, h: 0.5,
+        x: 1.2, y: y + 0.5, w: 11.63, h: 0.5,
         fontSize: 13, color: "64748B"
       });
     });
@@ -596,7 +612,7 @@ module.exports = {
     slide.background = { color: "FFFFFF" };
     
     slide.addText("References", {
-      x: 0.5, y: 0.3, w: 9, h: 0.5, margin: 0,
+      x: 0.5, y: 0.3, w: 12.33, h: 0.5, margin: 0,
       fontSize: 26, fontFace: state.theme.headerFont,
       color: "1E293B", bold: true
     });
@@ -612,7 +628,7 @@ module.exports = {
       text: r,
       options: { breakLine: i < refs.length - 1 }
     })), {
-      x: 0.5, y: 1.2, w: 9, h: 4,
+      x: 0.5, y: 1.2, w: 12.33, h: 4,
       fontSize: 12, fontFace: state.theme.bodyFont, color: "1E293B",
       paraSpaceAfter: 8
     });
@@ -683,12 +699,12 @@ module.exports = {
     slide.background = { color: "FFFFFF" };
     
     slide.addText("Slide Title", {
-      x: 0.5, y: 0.3, w: 9, h: 0.5, margin: 0,
+      x: 0.5, y: 0.3, w: 12.33, h: 0.5, margin: 0,
       fontSize: 26, fontFace: state.theme.headerFont,
       color: "1E293B", bold: true
     });
     slide.addText("Brief summary that doesn't repeat the title", {
-      x: 0.5, y: 0.8, w: 9, h: 0.4, margin: 0,
+      x: 0.5, y: 0.8, w: 12.33, h: 0.4, margin: 0,
       fontSize: 14, fontFace: state.theme.bodyFont,
       color: "64748B", italic: true
     });
@@ -702,7 +718,11 @@ module.exports = {
 
 ```javascript
 const VISUAL = {
+  slideWidth: 13.33,
+  slideHeight: 7.5,
   margin: 0.5,
+  contentWidth: 12.33,
+  contentStartX: 0.5,
   headerY: 0.3,
   summaryY: 0.8,
   bodyY: 1.4,
