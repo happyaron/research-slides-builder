@@ -9,7 +9,7 @@ from typing import cast
 if __package__ in {None, ""}:
     sys.path.append(str(Path(__file__).resolve().parents[1]))
 
-from scripts.project_state import persist_workflow, prepare_project, record_delegation
+from scripts.project_state import load_mutable_project, persist_workflow, record_delegation
 
 
 def parse_slide_id(slide_name: str) -> int:
@@ -38,7 +38,11 @@ def main() -> None:
     args = parser.parse_args()
 
     slide_id = parse_slide_id(args.slide_name)
-    result = prepare_project(args.project_path, mode="general")
+    try:
+        result = load_mutable_project(args.project_path, mode="general")
+    except ValueError as exc:
+        print(f"BLOCKER: {exc}", file=sys.stderr)
+        raise SystemExit(1) from exc
     workflow = cast(dict[str, object], result["workflow"])
     spec_snapshot = cast(dict[str, object], json.loads(args.spec_snapshot_json))
     expected_outputs = cast(list[str], json.loads(args.expected_outputs_json))

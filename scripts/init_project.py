@@ -51,7 +51,7 @@ def init_project(title: str, project_path: str) -> None:
 
     state_file = project_dir / "state.json"
 
-    template_path = Path.cwd() / "template.pptx"
+    template_path = project_dir / "template.pptx"
     detected_template_layouts = None
 
     if template_path.exists():
@@ -147,9 +147,9 @@ def init_project(title: str, project_path: str) -> None:
     if template_path.exists():
         print("  2. Confirm template usage with user")
     else:
-        print("  2. Check for template.pptx in working directory")
+        print("  2. Check for template.pptx in the project directory")
     print("  3. Discuss outline with user")
-    print("  4. For each slide: Research -> Propose -> Discuss -> Generate -> Confirm")
+    print("  4. For each slide: Research -> Propose -> Discuss -> Generate -> Render -> QA -> Confirm")
 
 
 def main():

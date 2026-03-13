@@ -394,6 +394,8 @@ Compile rules:
 - workflow state is used only for contradiction detection and recovery hints
 - unconfirmed WIP slides are excluded from the final deck
 - neither compiler may silently skip or blank confirmed slides
+- template compile must preserve committed slide order, including committed cover slides
+- a template cover is added only when the project explicitly commits one as a slide artifact; the compiler must not synthesize an extra cover from title metadata alone
 
 Common blockers:
 
@@ -414,7 +416,7 @@ Warnings that do not block compile:
 ## Initialization Workflow
 
 1. Ask language preference
-2. Detect candidate template files
+2. Detect candidate template files inside the target project directory
 3. Ask whether to enable template mode
 4. If template mode is selected, resolve profile and candidate layouts
 5. Confirm audience
@@ -423,6 +425,7 @@ Warnings that do not block compile:
 Important:
 
 - detecting a template does not enable template mode
+- `scripts/init_project.py` checks `<project>/template.pptx`, not the shell's current working directory
 - outline contains authored content only
 - ending behavior is configured via `ending_mode`, not by adding synthetic `_ending` sections
 
@@ -462,6 +465,7 @@ Important:
 - check visual layout, clipping, overlap, and content accuracy
 - write a QA report into `output/qa/slide-N.json`
 - update workflow artifacts and move to `confirm_commit` only when QA passes
+- if validation returns blockers, stop before mutating workflow state
 
 ### 7. Confirm and Commit
 

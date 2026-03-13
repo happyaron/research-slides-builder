@@ -1005,3 +1005,18 @@ def prepare_project(project_path: str | Path, mode: str = "general") -> dict[str
     bundle = repair_bundle(bundle, project_dir)
     bundle = validate_bundle(bundle, project_dir, mode=mode)
     return build_compile_plan(bundle, mode) if mode.startswith("compile") else bundle
+
+
+def load_mutable_project(project_path: str | Path, mode: str = "general") -> dict[str, object]:
+    result = prepare_project(project_path, mode=mode)
+    blockers = cast(list[dict[str, str]], result.get("blockers") or [])
+    if blockers:
+        messages = []
+        for entry in blockers:
+            message = f"[{entry.get('code', 'UNKNOWN')}] {entry.get('message', '')}"
+            action = entry.get("action")
+            if action:
+                message = f"{message}\n  Action: {action}"
+            messages.append(message)
+        raise ValueError("\n".join(messages))
+    return result

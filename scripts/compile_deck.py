@@ -267,36 +267,10 @@ def main():
     output_dir.mkdir(parents=True, exist_ok=True)
     output_file = output_dir / "final.pptx"
 
-    # 1. Cover slide (automatic — before the content loop)
-    if layout_map["cover"]:
-        cover_slide = prs.slides.add_slide(layout_map["cover"][0])
-        title_text = state.get("title", "")
-        for ph in cover_slide.placeholders:
-            if ph.placeholder_format.idx == 0:
-                cast(Any, ph).text = title_text
-        print(f"Added cover slide: {title_text}")
-
-    # 2. Content slides (merge shapes from per-slide .pptx onto blank layout)
     sorted_slides = cast(list[dict[str, Any]], result["slides"])
 
     for slide_info in sorted_slides:
         slide_type = slide_info.get("type", "content")
-
-        if slide_type == "cover":
-            continue
-
-        if slide_type == "section_divider" and layout_map["section"]:
-            slide = prs.slides.add_slide(layout_map["section"][0])
-            section_title = slide_info.get("title", "")
-            for ph in slide.placeholders:
-                if ph.placeholder_format.idx in (0, 1):
-                    cast(Any, ph).text = section_title
-                    break
-            print(f"Added section divider: {section_title}")
-            continue
-
-        # Content slide — blank layout + merge shapes from rendered .pptx
-        slide = prs.slides.add_slide(blank_layout)
         title = slide_info.get("title", "Untitled")
 
         script_path = slide_info.get("script", "")
@@ -312,11 +286,25 @@ def main():
             )
             sys.exit(1)
 
+        if slide_type == "cover":
+            cover_layouts = layout_map.get("cover")
+            slide = prs.slides.add_slide(cover_layouts[0]) if cover_layouts else prs.slides.add_slide(blank_layout)
+        elif slide_type == "section_divider":
+            section_layouts = layout_map.get("section")
+            slide = prs.slides.add_slide(section_layouts[0]) if section_layouts else prs.slides.add_slide(blank_layout)
+        elif slide_type in {"content", "section", "diagram", "code", "table", "closing", "title_only"}:
+            slide = prs.slides.add_slide(blank_layout)
+        else:
+            print(
+                f"Error: Confirmed slide {slide_info['id']} has unsupported type '{slide_type}' for template compilation",
+                file=sys.stderr,
+            )
+            sys.exit(1)
+
         n = merge_slide_content(slide, pptx_path)
         print(f"Added slide {slide_info['id']}: {title} ({n} shapes merged)")
         _validate_merged_slide(slide, slide_info["id"], n)
 
-    # 3. Ending slide (automatic — after all content)
     ending_layout = layout_map.get("ending")
     ending = cast(dict[str, Any], result["ending"])
     if ending["mode"] == "template" and ending_layout:
@@ -326,8 +314,7 @@ def main():
     prs.save(str(output_file))
 
     total = (
-        (1 if layout_map["cover"] else 0)
-        + len([s for s in sorted_slides if s.get("type") != "cover"])
+        len(sorted_slides)
         + (1 if ending["mode"] == "template" and ending_layout else 0)
     )
     print()

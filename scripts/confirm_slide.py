@@ -9,7 +9,7 @@ from typing import cast
 if __package__ in {None, ""}:
     sys.path.append(str(Path(__file__).resolve().parents[1]))
 
-from scripts.project_state import commit_confirmed_slide, persist_state, persist_workflow, prepare_project
+from scripts.project_state import commit_confirmed_slide, load_mutable_project, persist_state, persist_workflow
 
 
 def parse_slide_id(slide_name: str) -> int:
@@ -30,14 +30,11 @@ def main() -> None:
     args = parser.parse_args()
 
     slide_id = parse_slide_id(args.slide_name)
-    result = prepare_project(args.project_path, mode="general")
-    blockers = cast(list[dict[str, str]], result.get("blockers") or [])
-    if blockers:
-        for entry in blockers:
-            print(f"BLOCKER: [{entry['code']}] {entry['message']}", file=sys.stderr)
-            if entry.get("action"):
-                print(f"  Action: {entry['action']}", file=sys.stderr)
-        raise SystemExit(1)
+    try:
+        result = load_mutable_project(args.project_path, mode="general")
+    except ValueError as exc:
+        print(f"BLOCKER: {exc}", file=sys.stderr)
+        raise SystemExit(1) from exc
 
     state = cast(dict[str, object], result["state"])
     workflow = cast(dict[str, object], result["workflow"])
