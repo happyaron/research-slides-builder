@@ -10,21 +10,17 @@
  * Usage: node compile_deck.js /path/to/project
  */
 
-const pptxgen = require("pptxgenjs");
-const fs = require("fs");
 const path = require("path");
+const { spawnSync } = require("child_process");
 
-function addEndingSlide(pres, state) {
-  const slide = pres.addSlide();
-  slide.background = { color: "1E293B" };
-
-  const fontFace = state.theme ? state.theme.headerFont : "Georgia";
-
-  slide.addText("Thank you.", {
-    x: 0, y: 2.5, w: "100%", h: 1.2,
-    fontSize: 40, fontFace,
-    color: "FFFFFF", align: "center", valign: "middle"
+function runValidation(projectPath, mode) {
+  const validateScript = path.join(__dirname, "validate_state.py");
+  const result = spawnSync("python3", [validateScript, "--mode", mode, "--json", projectPath], {
+    encoding: "utf-8",
   });
+  const output = result.stdout || result.stderr;
+  const parsed = JSON.parse(output);
+  return { parsed, status: result.status ?? 0 };
 }
 
 async function main() {
@@ -37,73 +33,27 @@ async function main() {
   }
 
   const projectPath = args[0];
-  const stateFile = path.join(projectPath, "state.json");
-  const outputDir = path.join(projectPath, "output");
-  const outputFile = path.join(outputDir, "final.pptx");
-
-  if (!fs.existsSync(stateFile)) {
-    console.error(`Error: state.json not found at ${stateFile}`);
-    process.exit(1);
-  }
-
-  const state = JSON.parse(fs.readFileSync(stateFile, "utf-8"));
-
-  if (state.template) {
-    console.error("Error: Template-based projects should use compile_deck.py (python-pptx)");
-    console.error("  python3 scripts/compile_deck.py " + projectPath);
-    console.error("This preserves template themes, layouts, and the ending page.");
-    process.exit(1);
-  }
-
-  if (!state.confirmed_slides || state.confirmed_slides.length === 0) {
-    console.error("Error: No confirmed slides to compile");
-    console.error("Complete the slide iteration workflow first.");
-    process.exit(1);
-  }
-
-  fs.mkdirSync(outputDir, { recursive: true });
-
-  const pres = new pptxgen();
-  pres.layout = "LAYOUT_16x9";
-  pres.author = "Research Slides Builder";
-  pres.title = state.title || "Untitled";
-
-  const sortedSlides = [...state.confirmed_slides].sort((a, b) => a.id - b.id);
-
-  for (const slideInfo of sortedSlides) {
-    const scriptPath = path.join(projectPath, slideInfo.script);
-
-    if (!fs.existsSync(scriptPath)) {
-      console.error(`Warning: Script not found for slide ${slideInfo.id}: ${scriptPath}`);
-      continue;
+  const { parsed: result } = runValidation(projectPath, "compile_js");
+  for (const group of ["notes", "repairs", "warnings"]) {
+    for (const entry of result[group] || []) {
+      console.log(`${entry.severity.toUpperCase()}: [${entry.code}] ${entry.message}`);
     }
-
-    const slideModule = require(path.resolve(scriptPath));
-
-    if (typeof slideModule.render !== "function") {
-      console.error(`Warning: ${scriptPath} missing render(pres, state) function`);
-      continue;
+  }
+  if (result.blockers && result.blockers.length > 0) {
+    for (const entry of result.blockers) {
+      console.error(`BLOCKER: [${entry.code}] ${entry.message}`);
+      if (entry.action) {
+        console.error(`  Action: ${entry.action}`);
+      }
     }
-
-    await slideModule.render(pres, state);
-    console.log(`Added slide ${slideInfo.id}: ${slideInfo.title}`);
+    process.exit(1);
   }
 
-  const hasEndingInOutline = (state.outline || []).some(s => s.section === "_ending");
-  if (hasEndingInOutline) {
-    addEndingSlide(pres, state);
-    console.log("Added ending slide");
-  }
-
-  await pres.writeFile({ fileName: outputFile });
-
-  const totalSlides = sortedSlides.length + (hasEndingInOutline ? 1 : 0);
-  console.log();
-  console.log(`Compiled ${totalSlides} slides to: ${outputFile}`);
-  console.log();
-  console.log("Next: Run QA workflow");
-  console.log("  python3 -m markitdown output/final.pptx  # Content check");
-  console.log("  # Convert to PDF + images for visual QA");
+  const compileScript = path.join(__dirname, "compile_artifact_deck.py");
+  const compile = spawnSync("python3", [compileScript, projectPath], { encoding: "utf-8" });
+  if (compile.stdout) process.stdout.write(compile.stdout);
+  if (compile.stderr) process.stderr.write(compile.stderr);
+  process.exit(compile.status ?? 0);
 }
 
 main().catch((err) => {

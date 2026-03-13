@@ -1,168 +1,57 @@
-"""Schema validation for state.json and decisions.json.
+from __future__ import annotations
 
-Validates structure and types on read. Uses warnings by default
-(not errors) to avoid blocking the LLM when it writes slightly
-non-conformant state.
-"""
-
+import argparse
 import json
 import sys
 from pathlib import Path
-from typing import Any
+from typing import cast
+
+if __package__ in {None, ""}:
+    sys.path.append(str(Path(__file__).resolve().parents[1]))
+
+from scripts.project_state import prepare_project
 
 
-_SLIDE_PHASES = frozenset({
-    "research", "propose", "discuss", "generate",
-    "render", "qa", "confirm", "committed",
-    "revise",
-})
-
-_LANGUAGES = frozenset({"zh-CN", "en"})
-
-_AUDIENCES = frozenset({
-    "internal_technical", "external_technical",
-    "executive", "general",
-})
-
-_STATUSES = frozenset({
-    "initialized", "outline_confirmed", "in_progress",
-    "compiling", "complete",
-})
+def validate_project(project_path: str | Path, mode: str = "general") -> dict[str, object]:
+    return prepare_project(project_path, mode=mode)
 
 
-def _check(obj: dict, key: str, expected_type: type, required: bool = True) -> list[str]:
-    warnings: list[str] = []
-    if key not in obj:
-        if required:
-            warnings.append(f"Missing required field: '{key}'")
-        return warnings
-    val = obj[key]
-    if val is not None and not isinstance(val, expected_type):
-        warnings.append(
-            f"Field '{key}' should be {expected_type.__name__}, got {type(val).__name__}"
-        )
-    return warnings
+def print_human(result: dict[str, object]) -> int:
+    notes = cast(list[dict[str, str]], result.get("notes") or [])
+    warnings = cast(list[dict[str, str]], result.get("warnings") or [])
+    blockers = cast(list[dict[str, str]], result.get("blockers") or [])
+    repairs = cast(list[dict[str, str]], result.get("repairs") or [])
 
-
-def _check_enum(obj: dict, key: str, allowed: frozenset[str]) -> list[str]:
-    val = obj.get(key)
-    if val is not None and val not in allowed:
-        return [f"Field '{key}' value '{val}' not in {sorted(allowed)}"]
-    return []
-
-
-def validate_state(state: dict[str, Any]) -> list[str]:
-    warnings: list[str] = []
-
-    warnings += _check(state, "title", str)
-    warnings += _check(state, "created", str)
-    warnings += _check(state, "language", str)
-    warnings += _check_enum(state, "language", _LANGUAGES)
-    warnings += _check(state, "audience", str, required=False)
-    warnings += _check_enum(state, "audience", _AUDIENCES)
-    warnings += _check(state, "status", str, required=False)
-    warnings += _check_enum(state, "status", _STATUSES)
-    warnings += _check(state, "outline", list)
-    warnings += _check(state, "confirmed_slides", list)
-    warnings += _check(state, "current_slide", int)
-    warnings += _check(state, "template", str, required=False)
-    warnings += _check(state, "template_layouts", dict, required=False)
-
-    theme = state.get("theme")
-    if theme is not None:
-        if not isinstance(theme, dict):
-            warnings.append("Field 'theme' should be a dict")
-        else:
-            for font_key in ("headerFont", "bodyFont"):
-                if font_key not in theme:
-                    warnings.append(f"theme.{font_key} is missing")
-
-    for i, slide in enumerate(state.get("confirmed_slides", [])):
-        if not isinstance(slide, dict):
-            warnings.append(f"confirmed_slides[{i}] should be a dict")
+    for label, entries in (("Notes", notes), ("Repairs", repairs), ("Warnings", warnings), ("Blockers", blockers)):
+        if not entries:
             continue
-        if "id" not in slide:
-            warnings.append(f"confirmed_slides[{i}] missing 'id'")
-        if "title" not in slide:
-            warnings.append(f"confirmed_slides[{i}] missing 'title'")
+        print(f"\n{label}:")
+        for entry in entries:
+            code = entry.get("code", "UNKNOWN")
+            msg = entry.get("message", "")
+            action = entry.get("action")
+            print(f"  - [{code}] {msg}")
+            if action:
+                print(f"    Action: {action}")
 
-    wip = state.get("wip")
-    if wip is not None:
-        if not isinstance(wip, dict):
-            warnings.append("Field 'wip' should be a dict or null")
-        else:
-            warnings += _check(wip, "slide_id", int)
-            warnings += _check(wip, "phase", str)
-            warnings += _check_enum(wip, "phase", _SLIDE_PHASES)
+    if not notes and not warnings and not blockers and not repairs:
+        print("\nNo issues found.")
 
-    return warnings
-
-
-def validate_decisions(decisions: dict[str, Any]) -> list[str]:
-    warnings: list[str] = []
-
-    if "global" not in decisions:
-        warnings.append("Missing required field: 'global'")
-    elif not isinstance(decisions["global"], list):
-        warnings.append("Field 'global' should be a list")
-    else:
-        for i, entry in enumerate(decisions["global"]):
-            if not isinstance(entry, dict):
-                warnings.append(f"global[{i}] should be a dict")
-            elif "decision" not in entry:
-                warnings.append(f"global[{i}] missing 'decision' field")
-
-    if "slide_specific" not in decisions:
-        warnings.append("Missing required field: 'slide_specific'")
-    elif not isinstance(decisions["slide_specific"], dict):
-        warnings.append("Field 'slide_specific' should be a dict")
-
-    return warnings
-
-
-def validate_project(project_path: str | Path) -> dict[str, list[str]]:
-    project_dir = Path(project_path)
-    results: dict[str, list[str]] = {}
-
-    state_file = project_dir / "state.json"
-    if state_file.exists():
-        with open(state_file) as f:
-            state = json.load(f)
-        results["state.json"] = validate_state(state)
-    else:
-        results["state.json"] = ["File not found"]
-
-    decisions_file = project_dir / "decisions.json"
-    if decisions_file.exists():
-        with open(decisions_file) as f:
-            decisions = json.load(f)
-        results["decisions.json"] = validate_decisions(decisions)
-    else:
-        results["decisions.json"] = ["File not found (optional)"]
-
-    return results
+    return 1 if blockers else 0
 
 
 def main():
-    if len(sys.argv) < 2:
-        print("Usage: python3 validate_state.py <project-path>", file=sys.stderr)
-        sys.exit(1)
+    parser = argparse.ArgumentParser(description="Validate and normalize research slides project state")
+    parser.add_argument("project_path", help="Path to the project folder")
+    parser.add_argument("--mode", default="general", choices=["general", "compile_js", "compile_py"], help="Validation mode")
+    parser.add_argument("--json", action="store_true", help="Emit JSON output for machine consumers")
+    args = parser.parse_args()
 
-    project_path = Path(sys.argv[1])
-    results = validate_project(project_path)
-
-    has_warnings = False
-    for filename, warnings in results.items():
-        if warnings:
-            has_warnings = True
-            print(f"\n{filename}:")
-            for w in warnings:
-                print(f"  ⚠  {w}")
-        else:
-            print(f"\n{filename}: ✓ valid")
-
-    if not has_warnings:
-        print("\n✓ All files valid")
+    result = validate_project(Path(args.project_path), mode=args.mode)
+    if args.json:
+        print(json.dumps(result, indent=2, ensure_ascii=False))
+        sys.exit(1 if result.get("blockers") else 0)
+    sys.exit(print_human(result))
 
 
 if __name__ == "__main__":

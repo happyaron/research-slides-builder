@@ -14,10 +14,15 @@ Merge strategy (Option A):
 Usage: python3 compile_deck.py /path/to/project
 """
 
-import json
 import sys
 from copy import deepcopy
 from pathlib import Path
+from typing import Any, cast
+
+if __package__ in {None, ""}:
+    sys.path.append(str(Path(__file__).resolve().parents[1]))
+
+from scripts.project_state import prepare_project
 
 
 def discover_template_layouts(prs):
@@ -229,27 +234,27 @@ def main():
         sys.exit(1)
 
     project_path = Path(sys.argv[1])
-    state_file = project_path / "state.json"
-
-    if not state_file.exists():
-        print(f"Error: state.json not found at {state_file}", file=sys.stderr)
+    result = cast(dict[str, Any], prepare_project(project_path, mode="compile_py"))
+    for group in ("notes", "repairs", "warnings"):
+        for entry in cast(list[dict[str, str]], result[group]):
+            print(f"{entry['severity'].upper()}: [{entry['code']}] {entry['message']}")
+    blockers = cast(list[dict[str, str]], result["blockers"])
+    if blockers:
+        for entry in blockers:
+            print(f"BLOCKER: [{entry['code']}] {entry['message']}", file=sys.stderr)
+            if "action" in entry:
+                print(f"  Action: {entry['action']}", file=sys.stderr)
         sys.exit(1)
 
-    with open(state_file) as f:
-        state = json.load(f)
-
-    if not state.get("template"):
-        print("Error: No template configured in state.json", file=sys.stderr)
-        print("For non-template projects, use: node scripts/compile_deck.js", file=sys.stderr)
-        sys.exit(1)
-
+    state = cast(dict[str, Any], result["state"])
+    template = cast(dict[str, Any], state["template"])
     if not state.get("confirmed_slides"):
         print("Error: No confirmed slides to compile", file=sys.stderr)
         sys.exit(1)
 
     from pptx import Presentation
 
-    template_path = state["template"]
+    template_path = template["path"]
     prs = Presentation(template_path)
     layout_map = discover_template_layouts(prs)
 
@@ -268,11 +273,11 @@ def main():
         title_text = state.get("title", "")
         for ph in cover_slide.placeholders:
             if ph.placeholder_format.idx == 0:
-                ph.text = title_text
+                cast(Any, ph).text = title_text
         print(f"Added cover slide: {title_text}")
 
     # 2. Content slides (merge shapes from per-slide .pptx onto blank layout)
-    sorted_slides = sorted(state["confirmed_slides"], key=lambda s: s["id"])
+    sorted_slides = cast(list[dict[str, Any]], result["slides"])
 
     for slide_info in sorted_slides:
         slide_type = slide_info.get("type", "content")
@@ -285,7 +290,7 @@ def main():
             section_title = slide_info.get("title", "")
             for ph in slide.placeholders:
                 if ph.placeholder_format.idx in (0, 1):
-                    ph.text = section_title
+                    cast(Any, ph).text = section_title
                     break
             print(f"Added section divider: {section_title}")
             continue
@@ -300,18 +305,21 @@ def main():
         else:
             pptx_path = project_path / "slides" / f"slide-{slide_info['id']}.pptx"
 
-        if pptx_path.exists():
-            n = merge_slide_content(slide, pptx_path)
-            print(f"Added slide {slide_info['id']}: {title} ({n} shapes merged)")
-            _validate_merged_slide(slide, slide_info["id"], n)
-        else:
-            print(f"Warning: No rendered .pptx for slide {slide_info['id']}: {title}")
-            print(f"  Expected at: {pptx_path}")
-            print(f"  Slide will be blank in final deck.")
+        if not pptx_path.exists():
+            print(
+                f"Error: Confirmed slide {slide_info['id']} is missing rendered artifact {pptx_path}",
+                file=sys.stderr,
+            )
+            sys.exit(1)
+
+        n = merge_slide_content(slide, pptx_path)
+        print(f"Added slide {slide_info['id']}: {title} ({n} shapes merged)")
+        _validate_merged_slide(slide, slide_info["id"], n)
 
     # 3. Ending slide (automatic — after all content)
     ending_layout = layout_map.get("ending")
-    if ending_layout:
+    ending = cast(dict[str, Any], result["ending"])
+    if ending["mode"] == "template" and ending_layout:
         prs.slides.add_slide(ending_layout)
         print("Added ending slide")
 
@@ -320,7 +328,7 @@ def main():
     total = (
         (1 if layout_map["cover"] else 0)
         + len([s for s in sorted_slides if s.get("type") != "cover"])
-        + (1 if ending_layout else 0)
+        + (1 if ending["mode"] == "template" and ending_layout else 0)
     )
     print()
     print(f"Compiled {total} slides to: {output_file}")

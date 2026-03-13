@@ -1,21 +1,26 @@
 #!/usr/bin/env python3
 """Initialize a research slides project with state management."""
 
+from __future__ import annotations
+
 import argparse
 import json
-import os
+import sys
 from datetime import datetime
 from pathlib import Path
 
+if __package__ in {None, ""}:
+    sys.path.append(str(Path(__file__).resolve().parents[1]))
 
-def discover_template_layouts(template_path):
+from scripts.layout_keywords import ROLE_KEYWORDS
+
+
+def discover_template_layouts(template_path: Path) -> dict[str, str | None] | None:
     try:
         from pptx import Presentation
     except ImportError:
         print("Warning: python-pptx not installed. Template layout discovery skipped.")
         return None
-
-    from scripts.layout_keywords import ROLE_KEYWORDS
 
     prs = Presentation(str(template_path))
 
@@ -35,36 +40,44 @@ def discover_template_layouts(template_path):
 def init_project(title: str, project_path: str) -> None:
     """Create project folder structure and initial state.json."""
     project_dir = Path(project_path)
-    
+
     # Create directory structure
     project_dir.mkdir(parents=True, exist_ok=True)
     (project_dir / "slides").mkdir(exist_ok=True)
     (project_dir / "output").mkdir(exist_ok=True)
+    (project_dir / "output" / "qa").mkdir(exist_ok=True)
     (project_dir / "research").mkdir(exist_ok=True)
     (project_dir / "research" / "sources").mkdir(exist_ok=True)
-    
+
     state_file = project_dir / "state.json"
-    
+
     template_path = Path.cwd() / "template.pptx"
-    template_layouts = None
-    template_value = None
-    
+    detected_template_layouts = None
+
     if template_path.exists():
         print(f"Found template.pptx at: {template_path}")
-        template_value = str(template_path)
-        template_layouts = discover_template_layouts(template_path)
-        if template_layouts:
-            print(f"  Discovered layouts: {json.dumps(template_layouts, ensure_ascii=False)}")
-    
+        detected_template_layouts = discover_template_layouts(template_path)
+        if detected_template_layouts:
+            print(f"  Candidate layouts: {json.dumps(detected_template_layouts, ensure_ascii=False)}")
+
     # Initial state structure
     state = {
+        "version": 2,
         "title": title,
         "created": datetime.now().strftime("%Y-%m-%d"),
-        "last_modified": datetime.now().isoformat(),
+        "last_modified": datetime.now().isoformat(timespec="seconds") + "Z",
         "language": "zh-CN",
         "audience": "internal_technical",
-        "template": template_value,
-        "template_layouts": template_layouts,
+        "status": "initialized",
+        "current_slide": 0,
+        "ending_mode": "none",
+        "template": {
+            "enabled": False,
+            "path": None,
+            "profile": "generic",
+            "layouts": None,
+            "layout_status": "unresolved",
+        },
         "theme": {
             "palette": ["1E2761", "CADCFC", "FFFFFF"],
             "headerFont": "Microsoft YaHei",
@@ -73,28 +86,44 @@ def init_project(title: str, project_path: str) -> None:
         },
         "outline": [],
         "confirmed_slides": [],
-        "research": {},
-        "current_slide": 0,
-        "wip": None,
-        "status": "initialized"
     }
-    
-    with open(state_file, "w") as f:
+
+    with open(state_file, "w", encoding="utf-8") as f:
         json.dump(state, f, indent=2, ensure_ascii=False)
-    
+
     # Initialize decisions log
     decisions_file = project_dir / "decisions.json"
     decisions = {
         "global": [],
         "slide_specific": {}
     }
-    
-    with open(decisions_file, "w") as f:
+
+    with open(decisions_file, "w", encoding="utf-8") as f:
         json.dump(decisions, f, indent=2)
-    
+
+    workflow_file = project_dir / "workflow.json"
+    workflow = {
+        "version": 1,
+        "current_slide_id": 0,
+        "resume": {
+            "source": "todo",
+            "todo_id": "",
+            "message": "Start by confirming language, audience, and outline."
+        },
+        "wip": None,
+        "todos": [],
+        "delegations": [],
+        "artifacts": {},
+        "history": []
+    }
+
+    with open(workflow_file, "w", encoding="utf-8") as f:
+        json.dump(workflow, f, indent=2)
+
     print(f"Project initialized at: {project_dir}")
     print(f"  - state.json: {state_file}")
     print(f"  - decisions.json: {decisions_file}")
+    print(f"  - workflow.json: {workflow_file}")
     print(f"  - slides/: Individual slide scripts")
     print(f"  - research/: Research notes and sources")
     print(f"  - output/: Rendered previews and final deck")
@@ -103,16 +132,19 @@ def init_project(title: str, project_path: str) -> None:
     print("  - Language: 简体中文 (zh-CN)")
     print("  - Audience: Internal technical experts")
     print("  - Font: Microsoft YaHei (fallback: Noto Sans CJK SC)")
-    if template_value:
-        print(f"  - Template: {template_value}")
-        if template_layouts:
-            print(f"  - Cover layout: {template_layouts.get('cover', 'N/A')}")
-            print(f"  - Content layout: {template_layouts.get('blank', 'N/A')} (blank)")
-            print(f"  - Ending layout: {template_layouts.get('ending', 'N/A')}")
     print()
+    if template_path.exists():
+        print("Template detection:")
+        print(f"  - Candidate template found: {template_path}")
+        if detected_template_layouts:
+            print(f"  - Candidate cover layout: {detected_template_layouts.get('cover', 'N/A')}")
+            print(f"  - Candidate blank layout: {detected_template_layouts.get('blank', 'N/A')}")
+            print(f"  - Candidate ending layout: {detected_template_layouts.get('ending', 'N/A')}")
+        print("  - Template mode is NOT enabled yet; confirm with the user before selecting it.")
+        print()
     print("Next steps:")
     print("  1. Confirm language preference with user")
-    if template_value:
+    if template_path.exists():
         print("  2. Confirm template usage with user")
     else:
         print("  2. Check for template.pptx in working directory")
@@ -133,21 +165,24 @@ def main():
     )
     
     args = parser.parse_args()
-    
+
     project_dir = Path(args.path)
     state_file = project_dir / "state.json"
-    
+
     if state_file.exists() and not args.force:
         print(f"Error: state.json already exists at {state_file}")
         print("Use --force to overwrite")
         return
-    
+
     if args.force and state_file.exists():
         state_file.unlink()
         decisions_file = project_dir / "decisions.json"
         if decisions_file.exists():
             decisions_file.unlink()
-    
+        workflow_file = project_dir / "workflow.json"
+        if workflow_file.exists():
+            workflow_file.unlink()
+
     init_project(args.title, args.path)
 
 
