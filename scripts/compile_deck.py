@@ -15,9 +15,13 @@ Usage: python3 compile_deck.py /path/to/project
 """
 
 import json
+import os
 import sys
 from copy import deepcopy
 from pathlib import Path
+
+# Allow `from scripts.X import ...` regardless of cwd
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 
 def discover_template_layouts(prs):
@@ -249,8 +253,9 @@ def main():
 
     from pptx import Presentation
 
-    template_path = state["template"]
-    prs = Presentation(template_path)
+    template_config = state["template"]
+    template_path = project_path / template_config["path"]
+    prs = Presentation(str(template_path))
     layout_map = discover_template_layouts(prs)
 
     blank_layout = layout_map["blank"]

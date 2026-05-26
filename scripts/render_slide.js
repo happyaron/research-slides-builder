@@ -38,7 +38,7 @@ async function main() {
   const state = JSON.parse(fs.readFileSync(stateFile, "utf-8"));
   
   const pres = new pptxgen();
-  pres.layout = "LAYOUT_16x9";
+  pres.layout = "LAYOUT_WIDE";
   pres.author = "Research Slides Builder";
   pres.title = state.title || "Untitled";
   

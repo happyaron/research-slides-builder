@@ -64,7 +64,7 @@ async function main() {
   fs.mkdirSync(outputDir, { recursive: true });
 
   const pres = new pptxgen();
-  pres.layout = "LAYOUT_16x9";
+  pres.layout = "LAYOUT_WIDE";
   pres.author = "Research Slides Builder";
   pres.title = state.title || "Untitled";
 
