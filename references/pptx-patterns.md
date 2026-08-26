@@ -757,6 +757,31 @@ def to_emu(value):
 - 1 point = 12700 EMU
 - 1 cm = 360000 EMU
 
+### Shape Preset Names (CRITICAL — PowerPoint rejects invalid presets)
+
+`addShape()` writes string arguments **verbatim** into the OOXML `prst` attribute with no
+validation. Human-readable names like `"oval"` and `"roundedRectangle"` are NOT valid OOXML
+presets — PowerPoint strips or mangles those shapes during a forced "repair", while
+LibreOffice renders them fine (so preview QA will NOT catch this).
+
+```javascript
+// ❌ WRONG - emits prst="oval" / prst="roundedRectangle" (invalid OOXML)
+slide.addShape("oval", { ... });
+slide.addShape("roundedRectangle", { ... });
+
+// ✅ CORRECT - enum constants resolve to valid presets
+slide.addShape(pres.shapes.OVAL, { ... });               // -> "ellipse"
+slide.addShape(pres.shapes.ROUNDED_RECTANGLE, { ... });  // -> "roundRect"
+
+// ✅ ALSO CORRECT - OOXML preset names as strings
+slide.addShape("ellipse", { ... });
+slide.addShape("roundRect", { ... });
+```
+
+Rule: **always `pres.shapes.*` constants.** Even with correct presets, raw pptxgenjs output
+needs `scripts/postprocess_pptx.py` before it opens cleanly in PowerPoint — see
+"PptxGenJS PowerPoint Compatibility" in visual-design.md.
+
 ### Flowchart Pattern
 
 ```javascript

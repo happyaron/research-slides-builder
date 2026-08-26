@@ -52,7 +52,17 @@ async function main() {
   await slideModule.render(pres, state);
   
   await pres.writeFile({ fileName: outputFile });
-  
+
+  // Same PowerPoint-compat post-processing as compile_deck.js - per-slide .pptx
+  // files are sometimes opened in PowerPoint directly, not just via LibreOffice.
+  const { spawnSync } = require("child_process");
+  const ppScript = path.join(__dirname, "postprocess_pptx.py");
+  const res = spawnSync("python3", [ppScript, outputFile], { stdio: "inherit" });
+  if (res.error || res.status !== 0) {
+    console.error("WARNING: PowerPoint-compat post-processing failed (file still renders in LibreOffice).");
+    console.error(`Run manually: python3 ${ppScript} ${outputFile}`);
+  }
+
   console.log(`Rendered: ${outputFile}`);
 }
 

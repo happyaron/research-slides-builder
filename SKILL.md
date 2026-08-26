@@ -513,6 +513,8 @@ task(
     - Run overflow detection before generating
     - Apply spacing rules (min 0.3" node gaps, 0.15" text padding)
     - Use native PowerPoint elements (shapes, tables, connectors)
+    - Use pres.shapes.* enum constants with addShape() (see pptx-patterns.md
+      "Shape Preset Names" - invalid preset strings corrupt the file for PowerPoint)
     - Include visibility verification for diagrams
     
     MUST NOT DO:
@@ -520,6 +522,7 @@ task(
     - Change the agreed layout
     - Use text-based ASCII diagrams
     - Use hardcoded absolute Y positions for multiple elements
+    - Use addShape("oval") or addShape("roundedRectangle") string literals
   `
 )
 ```
@@ -634,6 +637,23 @@ python3 scripts/compile_deck.py /path/to/project
 ```
 
 This reads all confirmed slide scripts and produces `output/final.pptx`.
+
+#### PowerPoint Compatibility (automatic post-processing)
+
+Raw pptxgenjs output opens in LibreOffice but triggers PowerPoint's "needs to be
+repaired" dialog (phantom Content-Types overrides, malformed notesMaster, shapes
+missing `<p:txBody>`, backgrounds missing `<a:effectLst/>` — PptxGenJS issues
+#1441/#1442/#1444/#1449). `compile_deck.js` and `render_slide.js` automatically run
+`scripts/postprocess_pptx.py` on their output to remediate this. If you produce a
+.pptx through pptxgenjs any other way, post-process it manually before delivering:
+
+```bash
+python3 scripts/postprocess_pptx.py /path/to/file.pptx
+```
+
+Note: the LibreOffice preview loop will NOT catch these defects — LibreOffice is
+lenient where PowerPoint is strict. Details and a verification snippet:
+[visual-design.md](references/visual-design.md) "PptxGenJS PowerPoint Compatibility".
 
 #### Template-Based Compilation (python-pptx)
 
@@ -1064,6 +1084,10 @@ node scripts/compile_deck.js /path/to/project
 
 # Compile final deck (template-based — preserves themes + ending page)
 python3 scripts/compile_deck.py /path/to/project
+
+# Fix PowerPoint compatibility of any pptxgenjs-made .pptx (render/compile scripts
+# run this automatically; needed manually only for files produced another way)
+python3 scripts/postprocess_pptx.py /path/to/file.pptx
 
 # Check content
 python3 -m markitdown output/final.pptx

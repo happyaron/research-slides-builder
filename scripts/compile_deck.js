@@ -14,9 +14,27 @@ const pptxgen = require("pptxgenjs");
 const fs = require("fs");
 const path = require("path");
 
+function postProcessForPowerPoint(pptxPath) {
+  // PptxGenJS output (3.x and 4.x) triggers PowerPoint's "needs to be repaired"
+  // dialog without this: phantom Content-Types overrides, malformed notesMaster,
+  // <p:sp> missing <p:txBody>, <p:bgPr> missing <a:effectLst/>. LibreOffice is
+  // lenient and masks all of these. See references/visual-design.md
+  // "PptxGenJS PowerPoint Compatibility" and PptxGenJS issues #1441/#1442/#1444/#1449.
+  const { spawnSync } = require("child_process");
+  const script = path.join(__dirname, "postprocess_pptx.py");
+  const res = spawnSync("python3", [script, pptxPath], { stdio: "inherit" });
+  if (res.error || res.status !== 0) {
+    console.error("WARNING: PowerPoint-compat post-processing failed - the file will");
+    console.error("open in LibreOffice but may be rejected by PowerPoint.");
+    console.error(`Run manually: python3 ${script} ${pptxPath}`);
+  }
+}
+
 function addEndingSlide(pres, state) {
   const slide = pres.addSlide();
-  slide.background = { color: "1E293B" };
+  // Use the theme's primary color so the ending page matches the cover
+  const bgColor = (state.theme && state.theme.palette && state.theme.palette[0]) || "1E293B";
+  slide.background = { color: bgColor };
 
   const fontFace = state.theme ? state.theme.headerFont : "Georgia";
 
@@ -96,6 +114,8 @@ async function main() {
   }
 
   await pres.writeFile({ fileName: outputFile });
+
+  postProcessForPowerPoint(outputFile);
 
   const totalSlides = sortedSlides.length + (hasEndingInOutline ? 1 : 0);
   console.log();

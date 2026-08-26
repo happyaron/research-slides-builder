@@ -265,6 +265,51 @@ unzip -p slide.pptx ppt/slides/*.xml | grep -oE '(x|y|cx|cy)="[0-9]+\.[0-9]+"'
 # Should return nothing if compliant
 ```
 
+### PptxGenJS PowerPoint Compatibility (CRITICAL for pptxgenjs)
+
+**LibreOffice is lenient; PowerPoint is strict.** A pptxgenjs deck that renders perfectly
+through the soffice/pdftoppm QA loop can still be REJECTED by PowerPoint ("needs to be
+repaired" / refuses to open). Raw pptxgenjs output (verified on 3.x AND 4.0.1) ships five
+defect classes — upstream: PptxGenJS issues #1441, #1442, #1444, #1449:
+
+| # | Defect | Trigger |
+|---|--------|---------|
+| 1 | Invalid shape preset written verbatim to XML | `addShape("oval")` → `prst="oval"` (valid: `ellipse`); `addShape("roundedRectangle")` (valid: `roundRect`) |
+| 2 | One phantom `slideMaster` Content-Types override **per slide** (only slideMaster1.xml exists) | any multi-slide deck |
+| 3 | Malformed `notesMaster1.xml` (+ per-slide notesSlides) with wrong theme reference | every deck — always generated |
+| 4 | `<p:sp>` missing required `<p:txBody>` | every shape added without text (accent bars, dots, dividers) |
+| 5 | `<p:bgPr>` missing `<a:effectLst/>` | `slide.background = { color }` |
+
+**Fixes — both are mandatory:**
+
+1. **In slide code**: only use `pres.shapes.*` enum constants with `addShape()` — never the
+   strings `"oval"` or `"roundedRectangle"`. (If strings are unavoidable, use the OOXML
+   preset names: `"ellipse"`, `"roundRect"`, `"rect"`, `"line"`.)
+2. **Post-process every .pptx**: `scripts/postprocess_pptx.py <file.pptx>` remediates
+   defects 2–5 in place (strips notes infrastructure, cleans `[Content_Types].xml`,
+   injects empty `<p:txBody>` and `<a:effectLst/>`, repacks). `render_slide.js` and
+   `compile_deck.js` invoke it automatically; run it manually on any pptxgenjs file
+   produced another way.
+
+**Verification snippet** (all counts must be 0 / presets must be valid):
+
+```bash
+python3 - file.pptx <<'EOF'
+import sys, zipfile, re
+z = zipfile.ZipFile(sys.argv[1]); ct = z.read('[Content_Types].xml').decode()
+sp = bg = 0; presets = set()
+for n in z.namelist():
+    if re.fullmatch(r'ppt/slides/slide\d+\.xml', n):
+        x = z.read(n).decode()
+        presets |= set(re.findall(r'prstGeom prst="([^"]+)"', x))
+        sp += sum(1 for s in re.findall(r'<p:sp>.*?</p:sp>', x, re.S) if '<p:txBody>' not in s)
+        bg += sum(1 for b in re.findall(r'<p:bgPr>.*?</p:bgPr>', x, re.S) if '<a:effectLst' not in b)
+print('presets:', sorted(presets), '| sp w/o txBody:', sp, '| bgPr w/o effectLst:', bg,
+      '| master overrides:', len(re.findall(r'slideMasters/slideMaster\d+\.xml', ct)),
+      '| notes parts:', len([n for n in z.namelist() if 'notes' in n]))
+EOF
+```
+
 ### Visual Inspection Summary
 
 **Quick checklist referencing QA Categories above:**
